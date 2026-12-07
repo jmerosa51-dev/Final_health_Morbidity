@@ -30,11 +30,15 @@ def crosstab(df: pd.DataFrame, rows: str, cols: str, row_values: Optional[List[s
 
 def chi_square(table: pd.DataFrame) -> Dict:
     """Chi-square test of independence, Cramer's V, adjusted standardized residuals."""
+    table = table.fillna(0)
     table = table.loc[table.sum(axis=1) > 0, table.sum(axis=0) > 0]      # all-zero rows/columns give zero expected counts
     t = table.values.astype(float)
     if t.shape[0] < 2 or t.shape[1] < 2 or t.sum() == 0:
         return {"chi2": np.nan, "p": np.nan, "dof": 0, "v": np.nan, "resid": None, "low_expected_pct": np.nan, "n": float(t.sum())}
-    chi2, p, dof, exp = stats.chi2_contingency(t, correction=False)
+    try:
+        chi2, p, dof, exp = stats.chi2_contingency(t, correction=False)
+    except ValueError:                       # still a zero expected count: report 'not testable' instead of crashing
+        return {"chi2": np.nan, "p": np.nan, "dof": 0, "v": np.nan, "resid": None, "low_expected_pct": np.nan, "n": float(t.sum())}
     n = t.sum()
     v = float(np.sqrt(chi2 / (n * (min(t.shape) - 1))))
     rs, cs = t.sum(axis=1, keepdims=True), t.sum(axis=0, keepdims=True)
